@@ -329,7 +329,7 @@ $('mList').addEventListener('click',ev=>{const b=ev.target.closest('.it');if(!b)
 /* ---------- resumen ---------- */
 function bars(el,obj){const a=Object.entries(obj).filter(x=>x[1]>0.004).sort((x,y)=>y[1]-x[1]);const mx=a[0]?.[1]||1;
   el.innerHTML=a.length?a.map(([k,v])=>`<div class="bar"><span class="t">${esc(k)}</span><span class="tr"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span><span class="num">${eur(v)}</span></div>`).join(''):'<p class="conv">Sin datos en este período.</p>'}
-function renderRes(){monthSel($('rMes'));const k=$('rMes').value;const l=items.filter(e=>k==='all'||e.fecha.startsWith(k));
+function renderRes(){if(period)$('rMes').value=period;monthSel($('rMes'));const k=$('rMes').value;const l=items.filter(e=>k==='all'||e.fecha.startsWith(k));
   const sum=f=>{const o={};l.forEach(e=>o[f(e)]=(o[f(e)]||0)+mine(e));return o};
   const tot=l.reduce((s,e)=>s+mine(e),0);let days=1;
   if(k==='all'){if(l.length){const a=l[l.length-1].fecha.split('-').map(Number),b=today().split('-').map(Number);days=Math.max(1,Math.round((new Date(b[0],b[1]-1,b[2])-new Date(a[0],a[1]-1,a[2]))/864e5)+1)}}
@@ -338,15 +338,17 @@ function renderRes(){monthSel($('rMes'));const k=$('rMes').value;const l=items.f
   bars($('rCat'),sum(e=>e.cat));bars($('rPay'),sum(e=>e.pago));bars($('rEt'),sum(etL));bars($('rMon'),sum(e=>e.moneda));
   const p=items.filter(e=>e.comp&&!e.saldado);
   $('rPend').innerHTML=p.length?p.map(e=>{const o=owed(e);return`<div class="pend"><div>${esc(e.con||'Sin nombre')}<small>${esc(e.concepto)} · ${esc(dLabel(e.fecha))}</small></div><span class="num ${o>0?'pos':'neg'}">${o>0?'te debe ':'le debés '}${eur(Math.abs(o))}</span><button class="btn" data-s="${esc(e.id)}">Saldado</button></div>`}).join(''):'<p class="conv">No tenés deudas ni cobros pendientes.</p>'}
-$('rMes').addEventListener('input',renderRes);
+$('rMes').addEventListener('input',()=>{period=$('rMes').value;renderRes();renderTop()});
 $('rPend').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(!b)return;const e=items.find(x=>x.id===b.dataset.s);if(!e)return;
   upsert({...e,saldado:true});toast('Marcado como saldado',()=>upsert({...e,saldado:false}))});
 
 /* ---------- cabecera ---------- */
-function renderTop(){const k=today().slice(0,7);const l=items.filter(e=>e.fecha.startsWith(k));const t=l.reduce((s,e)=>s+mine(e),0);
-  $('tMonth').textContent=mLabel(k);$('tTotal').textContent=eur(t);$('tCount').textContent=l.length?l.length+(l.length===1?' gasto':' gastos'):'';
+let period=null;
+function renderTop(){const k=period||today().slice(0,7),all=k==='all';const l=items.filter(e=>all||e.fecha.startsWith(k));const t=l.reduce((s,e)=>s+mine(e),0);
+  $('tMonth').textContent=all?'Todo el período':mLabel(k);$('tTotal').textContent=eur(t);$('tCount').textContent=l.length?l.length+(l.length===1?' gasto':' gastos'):'';
   const b=+cfg.budget||0,mt=$('tMeter');
-  if(b>0){mt.hidden=false;mt.querySelector('i').style.width=Math.min(100,t/b*100)+'%';mt.classList.toggle('over',t>b);$('tLeft').textContent=t>b?`Te pasaste ${eur(t-b)} de ${eur(b)}`:`Quedan ${eur(b-t)} de ${eur(b)}`}
+  if(all){mt.hidden=true;const n=new Set(l.map(e=>e.fecha.slice(0,7))).size||1;$('tLeft').textContent=l.length?`Promedio ${eur(t/n)} por mes`:'Todavía no hay gastos'}
+  else if(b>0){mt.hidden=false;mt.querySelector('i').style.width=Math.min(100,t/b*100)+'%';mt.classList.toggle('over',t>b);$('tLeft').textContent=t>b?`Te pasaste ${eur(t-b)} de ${eur(b)}`:`Quedan ${eur(b-t)} de ${eur(b)}`}
   else{mt.hidden=true;$('tLeft').textContent='Definí un presupuesto en Ajustes'}
   const days=cfg.lastBackup?Math.floor((Date.now()-cfg.lastBackup)/864e5):null;
   const need=items.length>0&&(days===null||days>=7);$('bkWarn').hidden=!need;
