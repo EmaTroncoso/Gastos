@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gastos</title>
+<meta name="description" content="Registro personal de gastos del intercambio: monto, moneda, forma de pago, fecha, concepto, categoría y etapa, con totales en euros.">
+<meta name="theme-color" content="#5b4233">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* VOICE: tranquila y práctica, una herramienta de bolsillo.
+   IDEA: un boleto de viaje: banda de color con borde troquelado, números grandes.
+   PICTURE: la propia app; arriba el "boleto" del mes con total y presupuesto.
+   COLOUR and TYPE: fondo crema, banda y tinta marrón café, rosa viejo como único acento; fuente del sistema (funciona sin conexión).
+   LAYOUT: una columna de hasta 640px, pestañas fijas abajo, controles de 44px. */
+:root{color-scheme:light dark;--bg:light-dark(#f6efe3,#1c1612);--card:light-dark(#fffaf2,#271f19);--ink:light-dark(#3d2b20,#f0e4d4);--mut:light-dark(#86705f,#b3a08e);--line:light-dark(#e6d9c6,#3d3127);--band:light-dark(#5b4233,#3a2b21);--red:light-dark(#c4587a,#e98aa6);--ok:light-dark(#5f7a4f,#a9c48f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+h2{font-size:21px;line-height:1.15;margin:22px 0 12px}
+label.f{display:block;font-size:14px;color:var(--mut);margin:16px 0 6px;font-weight:600}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px;position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:14px;background:radial-gradient(circle at 7px 0,transparent 6px,var(--bg) 6.5px) 0 7px/14px 14px repeat-x}
+.tk{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.tk small{display:block;color:#e3d3c2;font-size:14px}
+.tk h1{margin:0;font-size:17px;font-weight:600}
+.inst{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid #ffffff66;background:none;color:#fff;font-weight:600;cursor:pointer}
+.big{font-size:clamp(38px,11vw,52px);font-weight:800;line-height:1.05;margin:14px 0 4px;letter-spacing:-.01em}
+.meter{height:10px;border-radius:6px;background:#ffffff26;overflow:hidden;margin:10px 0 6px}
+.meter i{display:block;height:100%;background:#fff;border-radius:6px;transition:width .5s}
+.meter.over i{background:#f2a7bd}
+.mline{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#eadccd;flex-wrap:wrap}
+.warn{margin-top:12px;background:#ffffff1f;border-radius:10px;padding:8px 8px 8px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px}
+.warn button{min-height:36px;border:0;border-radius:8px;background:#fff;color:#5b4233;font-weight:700;padding:0 12px;cursor:pointer;flex:none}
+</style>
+<header class="top"><div class="wrap">
+  <div class="tk"><div><h1>Gastos del intercambio</h1><small id="tMonth">Este mes</small></div><button class="inst" id="install" hidden>Instalar</button></div>
+  <div class="big num" id="tTotal">€ 0,00</div>
+  <div class="meter" id="tMeter"><i style="width:0"></i></div>
+  <div class="mline"><span id="tLeft"></span><span id="tCount"></span></div>
+  <div class="warn" id="bkWarn" hidden><span id="bkMsg"></span><button id="bkNow">Respaldar</button></div>
+</div></header>
+
+<style>
+.view{display:none}.view.on{display:block}
+.amt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:18px}
+.amt input{font-size:34px;font-weight:700;min-height:64px}
+.seg,.chips{display:flex;flex-wrap:wrap;gap:8px}
+.seg input,.chips input{position:absolute;opacity:0;pointer-events:none}
+.seg label,.chips label{min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px;user-select:none}
+.seg label:has(input:checked),.chips label:has(input:checked){background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chips label:has(input:focus-visible),.seg label:has(input:focus-visible){outline:3px solid var(--red);outline-offset:2px}
+.conv{font-size:14px;color:var(--mut);margin-top:6px;min-height:21px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px 14px;margin-top:16px}
+details.box summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.owe{font-size:15px;margin-top:8px;color:var(--red);font-weight:600}
+.acts{display:flex;gap:10px;margin:22px 0 8px;flex-wrap:wrap}.acts .pri{flex:1}
+.del{color:var(--red)}
+</style>
+<main class="wrap">
+<section class="view on" id="v-cargar">
+  <h2 id="fTitle">Nuevo gasto</h2>
+  <form id="fm" autocomplete="off">
+    <div class="amt"><input id="fMonto" inputmode="decimal" placeholder="0,00" aria-label="Monto" required>
+      <select id="fMon" aria-label="Moneda" style="width:auto;font-weight:700"></select></div>
+    <div class="conv num" id="fConv"></div>
+    <label class="f" for="fCon">Concepto</label>
+    <input id="fCon" placeholder="Súper, tren a Lyon, cuota de la residencia…" required>
+    <label class="f">Categoría</label><div class="chips" id="fCat"></div>
+    <label class="f">Forma de pago</label><div class="chips" id="fPay"></div>
+    <label class="f" for="fFecha">Fecha</label><input type="date" id="fFecha" required>
+    <label class="f">Etapa</label>
+    <div class="seg" id="fEt">
+      <label><input type="radio" name="et" value="Pre-viaje"><span>Pre-viaje</span></label>
+      <label><input type="radio" name="et" value="Chambéry"><span>Chambéry</span></label>
+      <label><input type="radio" name="et" value="Viaje"><span>Viaje</span></label>
+    </div>
+    <div id="fViajeW" hidden><label class="f" for="fViaje">¿Qué viaje?</label><input id="fViaje" list="dlViajes" placeholder="Ej: Roma, Alpes con amigas, Barcelona"><datalist id="dlViajes"></datalist></div>
+    <details class="box" id="fMore"><summary>Compartido, nota y tipo de cambio</summary>
+      <label class="f">¿Es un gasto compartido?</label>
+      <div class="seg">
+        <label><input type="radio" name="comp" value="" checked><span>No</span></label>
+        <label><input type="radio" name="comp" value="medeben"><span>Pagué yo, me deben</span></label>
+        <label><input type="radio" name="comp" value="debo"><span>Pagó otro, le debo</span></label>
+      </div>
+      <div id="fCompX" hidden>
+        <div class="row2"><div><label class="f" for="fWho">Con quién</label><input id="fWho" placeholder="Nombre"></div>
+        <div id="fParteW"><label class="f" for="fParte">Mi parte</label><input id="fParte" inputmode="decimal" placeholder="0,00"></div></div>
+        <div class="owe num" id="fOwe"></div>
+      </div>
+      <label class="f" for="fNota">Nota</label><textarea id="fNota" rows="2" placeholder="Opcional"></textarea>
+      <div id="fRateW"><label class="f" for="fRate">Tipo de cambio usado (1 EUR = …)</label><input id="fRate" inputmode="decimal">
+      <div class="conv">Si la tarjeta te cobró otro valor, cambialo acá y el total en euros se ajusta.</div></div>
+    </details>
+    <div class="acts"><button class="btn pri" id="fSave" type="submit">Guardar gasto</button>
+      <button class="btn" type="button" id="fCancel" hidden>Cancelar</button>
+      <button class="btn del" type="button" id="fDel" hidden>Eliminar</button></div>
+  </form>
+</section>
+
+<style>
+.filt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.filt input{grid-column:1/-1}
+.day{font-size:14px;color:var(--mut);font-weight:600;margin:18px 0 6px;display:flex;justify-content:space-between;gap:8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:6px;cursor:pointer;min-height:56px}
+.it b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .m{text-align:right;font-weight:700}
+.it .s{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .s.r{text-align:right}
+.tag{color:var(--red)}
+.empty{color:var(--mut);text-align:center;padding:36px 12px;border:1px dashed var(--line);border-radius:14px;margin-top:16px}
+</style>
+<section class="view" id="v-movs">
+  <h2>Movimientos</h2>
+  <div class="filt"><select id="mMes" aria-label="Mes"></select><select id="mEtapa" aria-label="Etapa"></select>
+  <input id="mQ" type="search" placeholder="Buscar concepto, nota o persona" aria-label="Buscar"></div>
+  <div id="mList"></div>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi span{display:block;font-size:13px;color:var(--mut)}.kpi b{font-size:19px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;font-size:15px}
+.bar .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .tr{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--ink);border-radius:6px}
+.bar:first-child .tr i{background:var(--mut)}
+.pend{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pend small{display:block;color:var(--mut);font-size:13px}
+.pos{color:var(--ok)}.neg{color:var(--red)}
+@media(max-width:420px){.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}.kpi b{font-size:16px}.pend{grid-template-columns:minmax(0,1fr) auto}.pend .btn{grid-column:1/-1}}
+</style>
+<section class="view" id="v-res">
+  <h2>Resumen</h2>
+  <select id="rMes" aria-label="Período"></select>
+  <div class="kpis"><div class="kpi"><span>Mi gasto</span><b class="num" id="kTot"></b></div><div class="kpi"><span>Por día</span><b class="num" id="kDia"></b></div><div class="kpi"><span>Movimientos</span><b class="num" id="kN"></b></div></div>
+  <h2>Por categoría</h2><div id="rCat"></div>
+  <h2>Por forma de pago</h2><div id="rPay"></div>
+  <h2>Por etapa y viaje</h2><div id="rEt"></div>
+  <h2>Por moneda original</h2><div id="rMon"></div>
+  <h2>Compartidos pendientes</h2><div id="rPend"></div>
+  <p class="conv">Los totales cuentan solo tu parte de cada gasto, pasada a euros con el tipo de cambio guardado en ese gasto.</p>
+</section>
+
+<style>
+.lst{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.lst span{display:inline-flex;align-items:center;gap:2px;padding-left:12px;border:1px solid var(--line);border-radius:20px;background:var(--card);font-size:15px}
+.lst button{border:0;background:none;width:40px;height:40px;cursor:pointer;color:var(--mut);font-size:20px;border-radius:20px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.rates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dlg{position:fixed;inset:0;background:#0007;display:grid;place-items:center;padding:16px;z-index:9}
+.dlg>div{background:var(--card);border-radius:16px;padding:18px;max-width:420px;width:100%}
+.dlg p{margin:0 0 8px}
+</style>
+<section class="view" id="v-aj">
+  <h2>Respaldo</h2>
+  <p class="conv" id="bkInfo"></p>
+  <div class="acts"><button class="btn pri" id="aBk">Exportar respaldo</button><button class="btn" id="aImp">Importar respaldo</button></div>
+  <input type="file" id="aFile" accept=".json,application/json" hidden>
+  <p class="conv">Tus gastos se guardan solo en este celular. Exportá un respaldo cada tanto y guardalo en Drive o mandátelo por mail. Para pasar todo a otro celular: exportás acá, instalás la app allá e importás el archivo.</p>
+  <h2>Presupuesto y fechas</h2>
+  <div class="row2"><div><label class="f" for="aBud">Presupuesto mensual (€)</label><input id="aBud" inputmode="decimal" placeholder="Ej: 900"></div>
+  <div><label class="f" for="aStart">Llego a Chambéry</label><input id="aStart" type="date"></div></div>
+  <p class="conv">Desde esa fecha, los gastos nuevos se marcan como "Chambéry" en lugar de "Pre-viaje".</p>
+  <h2>Tipos de cambio</h2>
+  <div class="rates" id="aRates"></div>
+  <p class="conv" id="aRateNote"></p>
+  <h2>Categorías</h2><div class="lst" id="aCats"></div>
+  <form class="add" id="aCatF"><input id="aCatI" placeholder="Nueva categoría" aria-label="Nueva categoría"><button class="btn">Agregar</button></form>
+  <h2>Formas de pago</h2><div class="lst" id="aPays"></div>
+  <form class="add" id="aPayF"><input id="aPayI" placeholder="Nueva forma de pago" aria-label="Nueva forma de pago"><button class="btn">Agregar</button></form>
+  <div class="acts"><button class="btn pri" id="aSave">Guardar ajustes</button></div>
+  <h2>Exportar a planilla</h2>
+  <p class="conv">Un CSV que abre en Excel o Google Sheets, con todos tus gastos.</p>
+  <div class="acts"><button class="btn" id="aCsv">Descargar CSV</button></div>
+</section>
+</main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:62px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600}
+.tabs a svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs a.on{color:var(--red)}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 8px 10px 16px;border-radius:12px;display:flex;gap:10px;align-items:center;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;z-index:6}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;min-height:36px;cursor:pointer}
+</style>
+<nav class="tabs" aria-label="Secciones">
+  <a href="#cargar" data-v="cargar" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Cargar</a>
+  <a href="#movimientos" data-v="movs"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Movimientos</a>
+  <a href="#resumen" data-v="res"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Resumen</a>
+  <a href="#ajustes" data-v="aj"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Ajustes</a>
+</nav>
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo" hidden>Deshacer</button></div>
+<div class="dlg" id="dlg" hidden><div><p id="dlgMsg"></p><div class="acts"><button class="btn pri" id="dlgOk">Importar</button><button class="btn" id="dlgNo">Cancelar</button></div></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='gastos-intercambio-v1';
+const CURS=['EUR','ARS','USD','USDT','CHF'];
+const SYM={EUR:'€',ARS:'$',USD:'US$',USDT:'USDT',CHF:'CHF'};
+const DEF={cats:['Alojamiento','Comida y súper','Salidas','Transporte local','Viajes','Facultad','Trámites','Salud','Compras','Otros'],
+  pays:['Visa Galicia','Mastercard Galicia','Efectivo','Cuenta francesa','Binance'],
+  rates:{ARS:1750,USD:1.08,USDT:1.08,CHF:0.86},ratesDate:'2026-12-08',budget:0,start:'',lastBackup:0};
+let cfg=structuredClone(DEF),items=[],edit=null,lastCur='EUR';
+
+/* ---------- almacenamiento local ---------- */
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s){cfg={...structuredClone(DEF),...s.cfg,rates:{...DEF.rates,...(s.cfg?.rates||{})}};items=(s.items||[]).map(fix)}}catch(e){toast('No pude leer los datos guardados')}sortI()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({cfg,items}));return true}catch(e){toast('No se pudo guardar en el celular');return false}}
+const fix=e=>({...e,etapa:e.etapa==='Intercambio'?'Chambéry':e.etapa==='Viajes'?'Viaje':e.etapa});
+const sortI=()=>items.sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.ts-a.ts);
+const upsert=(e)=>{const i=items.findIndex(x=>x.id===e.id);if(i>=0)items[i]=e;else items.push(e);sortI();save();renderAll()};
+const removeI=id=>{items=items.filter(x=>x.id!==id);save();renderAll()};
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const num=v=>{v=String(v??'').trim().replace(/\s/g,'');if(!v)return NaN;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');return parseFloat(v)};
+const nf=(n,d=2)=>n.toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const money=(n,c)=>{const d=c==='ARS'?0:2;return c==='EUR'?'€ '+nf(n,d):(c==='ARS'?'$ '+nf(n,d):nf(n,d)+' '+SYM[c])};
+const eur=n=>'€ '+nf(n);
+const rateOf=c=>c==='EUR'?1:(+cfg.rates[c]||1);
+const mine=e=>(e.comp==='medeben'?(+e.parte||0):(+e.monto||0))/(+e.rate||1);
+const owed=e=>e.comp==='medeben'?((+e.monto||0)-(+e.parte||0))/(+e.rate||1):e.comp==='debo'?-(+e.monto||0)/(+e.rate||1):0;
+const etL=e=>e.etapa==='Viaje'?'Viaje: '+(e.viaje||'sin nombre'):e.etapa;
+const trips=()=>[...new Set(items.filter(e=>e.etapa==='Viaje'&&e.viaje).map(e=>e.viaje))];
+const mLabel=k=>{const[y,m]=k.split('-').map(Number);const s=new Date(y,m-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});return s[0].toUpperCase()+s.slice(1)};
+const dLabel=k=>{const[y,m,d]=k.split('-').map(Number);const s=new Date(y,m-1,d).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});return s[0].toUpperCase()+s.slice(1)};
+const stageFor=f=>cfg.start&&f>=cfg.start?'Chambéry':'Pre-viaje';
+
+let tt;function toast(msg,undo){$('tMsg').textContent=msg;const u=$('tUndo');u.hidden=!undo;u.onclick=()=>{undo();hideT()};$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(hideT,5000)}
+function hideT(){$('toast').classList.remove('on')}
+
+/* ---------- vistas ---------- */
+const VIEWS={cargar:'cargar',movimientos:'movs',resumen:'res',ajustes:'aj'};
+function show(){const v=VIEWS[location.hash.slice(1)]||'cargar';
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  if(v==='aj'){draft=null;renderAj()}window.scrollTo(0,0)}
+addEventListener('hashchange',show);
+
+/* ---------- formulario ---------- */
+function chips(el,name,list,sel){el.innerHTML=list.map(x=>`<label><input type="radio" name="${name}" value="${esc(x)}"${x===sel?' checked':''}><span>${esc(x)}</span></label>`).join('')}
+const val=n=>document.querySelector(`input[name=${n}]:checked`)?.value||'';
+const setR=(n,v)=>{const x=[...document.querySelectorAll(`input[name=${n}]`)].find(i=>i.value===v);if(x)x.checked=true};
+function fillForm(e){
+  const c=e?e.moneda:lastCur;
+  $('fMon').innerHTML=CURS.map(x=>`<option${x===c?' selected':''}>${x}</option>`).join('');
+  $('fMonto').value=e?String(e.monto).replace('.',','):'';
+  $('fCon').value=e?e.concepto:'';
+  const cats=e&&!cfg.cats.includes(e.cat)?[...cfg.cats,e.cat]:cfg.cats;
+  const pays=[...cfg.pays,'Lo pagó otro'];if(e&&!pays.includes(e.pago))pays.push(e.pago);
+  chips($('fCat'),'cat',cats,e?e.cat:'');chips($('fPay'),'pay',pays,e?e.pago:'');
+  $('fFecha').value=e?e.fecha:today();
+  const last=items[0];
+  setR('et',e?e.etapa:(last&&last.etapa==='Viaje'&&last.fecha>=today()?'Viaje':stageFor(today())));
+  $('fViaje').value=e?e.viaje||'':(val('et')==='Viaje'&&last?last.viaje||'':'');
+  $('dlViajes').innerHTML=trips().map(t=>`<option value="${esc(t)}">`).join('');
+  setR('comp',e?e.comp||'':'');
+  $('fWho').value=e?e.con||'':'';$('fParte').value=e&&e.parte?String(e.parte).replace('.',','):'';
+  $('fNota').value=e?e.nota||'':'';
+  $('fRate').value=String(e?e.rate:rateOf(c)).replace('.',',');
+  $('fMore').open=!!(e&&(e.comp||e.nota));
+  $('fTitle').textContent=e?'Editar gasto':'Nuevo gasto';$('fSave').textContent=e?'Guardar cambios':'Guardar gasto';
+  $('fCancel').hidden=$('fDel').hidden=!e;upd()}
+function upd(){const c=$('fMon').value,m=num($('fMonto').value),r=num($('fRate').value)||1,comp=val('comp');
+  $('fRateW').hidden=c==='EUR';$('fCompX').hidden=!comp;$('fParteW').hidden=comp!=='medeben';$('fViajeW').hidden=val('et')!=='Viaje';
+  $('fConv').textContent=c!=='EUR'&&m>0?`≈ ${eur(m/r)}  ·  1 EUR = ${nf(r,r<10?4:2)} ${c}`:'';
+  const p=num($('fParte').value);
+  $('fOwe').textContent=comp==='medeben'&&m>0&&p>=0?`Te deben ${money(m-p,c)}`:comp==='debo'&&m>0?`Le debés ${money(m,c)} (cargá en el monto solo tu parte)`:'';
+  if(comp==='debo'&&!val('pay'))setR('pay','Lo pagó otro')}
+$('fm').addEventListener('input',upd);$('fm').addEventListener('change',upd);
+$('fMon').addEventListener('change',()=>{$('fRate').value=String(rateOf($('fMon').value)).replace('.',',');upd()});
+$('fFecha').addEventListener('change',()=>{if(!edit&&val('et')!=='Viaje')setR('et',stageFor($('fFecha').value))});
+$('fm').addEventListener('submit',ev=>{ev.preventDefault();
+  const m=num($('fMonto').value),c=$('fMon').value,comp=val('comp'),et=val('et');
+  if(!(m>0)){toast('Poné un monto mayor a cero');$('fMonto').focus();return}
+  if(!val('cat')){toast('Elegí una categoría');return}
+  if(!val('pay')){toast('Elegí la forma de pago');return}
+  if(et==='Viaje'&&!$('fViaje').value.trim()){toast('Escribí de qué viaje se trata');$('fViaje').focus();return}
+  const parte=comp==='medeben'?num($('fParte').value):0;
+  if(comp==='medeben'&&!(parte>=0&&parte<=m)){toast('Revisá tu parte: entre 0 y el monto');$('fMore').open=true;return}
+  const id=edit?edit.id:'g'+Date.now()+Math.random().toString(36).slice(2,6);
+  const e={id,fecha:$('fFecha').value||today(),concepto:$('fCon').value.trim(),cat:val('cat'),monto:m,moneda:c,pago:val('pay'),etapa:et||'Pre-viaje',viaje:et==='Viaje'?$('fViaje').value.trim():'',
+    rate:c==='EUR'?1:(num($('fRate').value)||rateOf(c)),comp,con:comp?$('fWho').value.trim():'',parte:comp==='medeben'?parte:0,
+    saldado:edit?!!edit.saldado:false,nota:$('fNota').value.trim(),ts:edit?edit.ts:Date.now()};
+  const was=!!edit;upsert(e);lastCur=c;edit=null;fillForm(null);
+  if(was){location.hash='movimientos';toast('Cambios guardados')}else toast(`Guardado: ${e.concepto} · ${money(m,c)}`,()=>removeI(id))});
+$('fCancel').onclick=()=>{edit=null;fillForm(null);location.hash='movimientos'};
+$('fDel').onclick=()=>{if(!edit)return;const d=edit;removeI(d.id);edit=null;fillForm(null);location.hash='movimientos';toast('Gasto eliminado',()=>upsert(d))};
+
+/* ---------- movimientos ---------- */
+function months(){const s=new Set(items.map(e=>e.fecha.slice(0,7)));s.add(today().slice(0,7));return[...s].sort().reverse()}
+function monthSel(el){const v=el.value||today().slice(0,7);el.innerHTML='<option value="all">Todo el período</option>'+months().map(k=>`<option value="${k}">${esc(mLabel(k))}</option>`).join('');el.value=[...el.options].some(o=>o.value===v)?v:today().slice(0,7)}
+function etSel(){const el=$('mEtapa'),v=el.value;const opts=['Pre-viaje','Chambéry','Viaje',...trips().map(t=>'Viaje: '+t)];
+  el.innerHTML='<option value="">Todas las etapas</option>'+opts.map(o=>`<option value="${esc(o)}">${esc(o==='Viaje'?'Todos los viajes':o)}</option>`).join('');el.value=opts.includes(v)?v:''}
+function renderMovs(){monthSel($('mMes'));etSel();const k=$('mMes').value,et=$('mEtapa').value,q=$('mQ').value.trim().toLowerCase();
+  const l=items.filter(e=>(k==='all'||e.fecha.startsWith(k))&&(!et||e.etapa===et||etL(e)===et)&&(!q||[e.concepto,e.nota,e.con,e.viaje].join(' ').toLowerCase().includes(q)));
+  if(!l.length){$('mList').innerHTML=`<div class="empty">${items.length?'No hay gastos con estos filtros.':'Todavía no cargaste gastos. Empezá desde la pestaña Cargar.'}</div>`;return}
+  let h='',cur='';const byDay={};l.forEach(e=>byDay[e.fecha]=(byDay[e.fecha]||0)+mine(e));
+  for(const e of l){if(e.fecha!==cur){cur=e.fecha;h+=`<div class="day"><span>${esc(dLabel(cur))}</span><span class="num">${eur(byDay[cur])}</span></div>`}
+    const sh=e.comp?` · <span class="tag">${e.saldado?'saldado':e.comp==='medeben'?'me deben':'debo'}${e.con?' ('+esc(e.con)+')':''}</span>`:'';
+    h+=`<button class="it" data-id="${esc(e.id)}"><b>${esc(e.concepto||e.cat)}</b><span class="m num">${esc(money(e.monto,e.moneda))}</span>
+      <span class="s">${esc(e.cat)} · ${esc(e.pago)}${sh}</span><span class="s r num">${e.moneda!=='EUR'||e.comp?'mío '+eur(mine(e)):esc(etL(e))}</span></button>`}
+  $('mList').innerHTML=h}
+$('mList').addEventListener('click',ev=>{const b=ev.target.closest('.it');if(!b)return;edit=items.find(e=>e.id===b.dataset.id);if(!edit)return;fillForm(edit);location.hash='cargar'});
+['mMes','mEtapa','mQ'].forEach(i=>$(i).addEventListener('input',renderMovs));
+
+/* ---------- resumen ---------- */
+function bars(el,obj){const a=Object.entries(obj).filter(x=>x[1]>0.004).sort((x,y)=>y[1]-x[1]);const mx=a[0]?.[1]||1;
+  el.innerHTML=a.length?a.map(([k,v])=>`<div class="bar"><span class="t">${esc(k)}</span><span class="tr"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span><span class="num">${eur(v)}</span></div>`).join(''):'<p class="conv">Sin datos en este período.</p>'}
+function renderRes(){monthSel($('rMes'));const k=$('rMes').value;const l=items.filter(e=>k==='all'||e.fecha.startsWith(k));
+  const sum=f=>{const o={};l.forEach(e=>o[f(e)]=(o[f(e)]||0)+mine(e));return o};
+  const tot=l.reduce((s,e)=>s+mine(e),0);let days=1;
+  if(k==='all'){if(l.length){const a=l[l.length-1].fecha.split('-').map(Number),b=today().split('-').map(Number);days=Math.max(1,Math.round((new Date(b[0],b[1]-1,b[2])-new Date(a[0],a[1]-1,a[2]))/864e5)+1)}}
+  else{const[y,m]=k.split('-').map(Number);days=k===today().slice(0,7)?new Date().getDate():new Date(y,m,0).getDate()}
+  $('kTot').textContent=eur(tot);$('kDia').textContent=eur(tot/days);$('kN').textContent=l.length;
+  bars($('rCat'),sum(e=>e.cat));bars($('rPay'),sum(e=>e.pago));bars($('rEt'),sum(etL));bars($('rMon'),sum(e=>e.moneda));
+  const p=items.filter(e=>e.comp&&!e.saldado);
+  $('rPend').innerHTML=p.length?p.map(e=>{const o=owed(e);return`<div class="pend"><div>${esc(e.con||'Sin nombre')}<small>${esc(e.concepto)} · ${esc(dLabel(e.fecha))}</small></div><span class="num ${o>0?'pos':'neg'}">${o>0?'te debe ':'le debés '}${eur(Math.abs(o))}</span><button class="btn" data-s="${esc(e.id)}">Saldado</button></div>`}).join(''):'<p class="conv">No tenés deudas ni cobros pendientes.</p>'}
+$('rMes').addEventListener('input',renderRes);
+$('rPend').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(!b)return;const e=items.find(x=>x.id===b.dataset.s);if(!e)return;
+  upsert({...e,saldado:true});toast('Marcado como saldado',()=>upsert({...e,saldado:false}))});
+
+/* ---------- cabecera ---------- */
+function renderTop(){const k=today().slice(0,7);const l=items.filter(e=>e.fecha.startsWith(k));const t=l.reduce((s,e)=>s+mine(e),0);
+  $('tMonth').textContent=mLabel(k);$('tTotal').textContent=eur(t);$('tCount').textContent=l.length?l.length+(l.length===1?' gasto':' gastos'):'';
+  const b=+cfg.budget||0,mt=$('tMeter');
+  if(b>0){mt.hidden=false;mt.querySelector('i').style.width=Math.min(100,t/b*100)+'%';mt.classList.toggle('over',t>b);$('tLeft').textContent=t>b?`Te pasaste ${eur(t-b)} de ${eur(b)}`:`Quedan ${eur(b-t)} de ${eur(b)}`}
+  else{mt.hidden=true;$('tLeft').textContent='Definí un presupuesto en Ajustes'}
+  const days=cfg.lastBackup?Math.floor((Date.now()-cfg.lastBackup)/864e5):null;
+  const need=items.length>0&&(days===null||days>=7);$('bkWarn').hidden=!need;
+  if(need)$('bkMsg').textContent=days===null?'Todavía no hiciste ningún respaldo':`Último respaldo hace ${days} días`;
+  $('bkInfo').textContent=cfg.lastBackup?`Último respaldo: ${new Date(cfg.lastBackup).toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'})}. ${items.length} gastos guardados.`:`Todavía no hiciste ningún respaldo. ${items.length} gastos guardados.`}
+function renderAll(){renderTop();renderMovs();renderRes()}
+
+/* ---------- ajustes ---------- */
+let draft=null;
+function renderAj(){draft=draft||structuredClone(cfg);
+  $('aBud').value=draft.budget?String(draft.budget).replace('.',','):'';$('aStart').value=draft.start||'';
+  $('aRates').innerHTML=CURS.filter(c=>c!=='EUR').map(c=>`<div><label class="f" for="r${c}">1 EUR = … ${c}</label><input id="r${c}" data-c="${c}" inputmode="decimal" value="${esc(String(draft.rates[c]??'').replace('.',','))}"></div>`).join('');
+  $('aRateNote').textContent=`Valores cargados el ${dLabel(draft.ratesDate||'2026-12-08')}. Actualizalos cuando quieras: los gastos ya cargados conservan el tipo de cambio con el que se guardaron.`;
+  const lst=(el,arr,key)=>el.innerHTML=arr.map((x,i)=>`<span>${esc(x)}<button type="button" data-k="${key}" data-i="${i}" aria-label="Quitar ${esc(x)}">×</button></span>`).join('');
+  lst($('aCats'),draft.cats,'cats');lst($('aPays'),draft.pays,'pays')}
+document.addEventListener('click',ev=>{const b=ev.target.closest('.lst button');if(!b||!draft)return;draft[b.dataset.k].splice(+b.dataset.i,1);renderAj()});
+const addTo=(f,i,key)=>$(f).addEventListener('submit',ev=>{ev.preventDefault();const v=$(i).value.trim();if(v&&draft&&!draft[key].includes(v)){draft[key].push(v);$(i).value='';renderAj()}});
+addTo('aCatF','aCatI','cats');addTo('aPayF','aPayI','pays');
+$('aSave').onclick=()=>{if(!draft)return;const n={...draft,budget:num($('aBud').value)||0,start:$('aStart').value,rates:{...draft.rates},lastBackup:cfg.lastBackup};
+  let ch=false;document.querySelectorAll('#aRates input').forEach(i=>{const v=num(i.value);if(v>0){if(v!==cfg.rates[i.dataset.c])ch=true;n.rates[i.dataset.c]=v}});
+  if(ch)n.ratesDate=today();cfg=n;draft=null;save();renderAj();renderAll();if(!edit&&!$('fMonto').value)fillForm(null);toast('Ajustes guardados')};
+
+/* ---------- exportar / importar ---------- */
+async function giveFile(name,text,type){const blob=new Blob([text],{type});const file=new File([blob],name,{type});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return true}}catch(e){if(e.name==='AbortError')return false}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return true}
+async function backup(){const ok=await giveFile('respaldo-gastos-'+today()+'.json',JSON.stringify({app:'gastos-intercambio',v:1,fecha:new Date().toISOString(),cfg,items},null,1),'application/json');
+  if(ok){cfg.lastBackup=Date.now();save();renderTop();toast('Respaldo listo. Guardalo en Drive o mandátelo por mail.')}}
+$('aBk').onclick=backup;$('bkNow').onclick=backup;
+$('aImp').onclick=()=>$('aFile').click();
+$('aFile').addEventListener('change',async()=>{const f=$('aFile').files[0];$('aFile').value='';if(!f)return;
+  let d;try{d=JSON.parse(await f.text());if(d.app!=='gastos-intercambio'||!Array.isArray(d.items))throw 0}catch(e){toast('Ese archivo no es un respaldo de esta app');return}
+  const nuevos=d.items.filter(x=>!items.some(y=>y.id===x.id)).length;
+  $('dlgMsg').textContent=`El respaldo tiene ${d.items.length} gastos (${nuevos} que no están en este celular). Se van a sumar a los que ya tenés, sin duplicar, y se van a usar sus ajustes.`;
+  $('dlg').hidden=false;$('dlgOk').onclick=()=>{$('dlg').hidden=true;const m=new Map(items.map(x=>[x.id,x]));d.items.forEach(x=>m.set(x.id,fix(x)));items=[...m.values()];
+    cfg={...structuredClone(DEF),...d.cfg,rates:{...DEF.rates,...(d.cfg?.rates||{})},lastBackup:Date.now()};sortI();save();draft=null;renderAj();renderAll();fillForm(null);toast('Respaldo importado')}});
+$('dlgNo').onclick=()=>$('dlg').hidden=true;
+function csv(){const H=['fecha','concepto','categoria','monto','moneda','forma_de_pago','etapa','viaje','tipo_cambio_1EUR','monto_EUR','mi_parte_EUR','compartido','con','saldado','nota'];
+  const q=v=>{v=String(v??'');return/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};const d=n=>String(Math.round(n*100)/100).replace('.',',');
+  return '﻿'+[H.join(';'),...[...items].reverse().map(e=>[e.fecha,e.concepto,e.cat,d(e.monto),e.moneda,e.pago,e.etapa,e.viaje,String(e.rate).replace('.',','),d(e.monto/(e.rate||1)),d(mine(e)),e.comp==='medeben'?'me deben':e.comp==='debo'?'debo':'',e.con,e.comp?(e.saldado?'sí':'no'):'',e.nota].map(q).join(';'))].join('\n')}
+$('aCsv').onclick=()=>giveFile('gastos-intercambio-'+today()+'.csv',csv(),'text/csv');
+
+/* ---------- instalación y sin conexión ---------- */
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('install').hidden=true};
+addEventListener('appinstalled',()=>{$('install').hidden=true});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+load();fillForm(null);show();renderAll();
+}
+</script>
+</body>
+</html>
