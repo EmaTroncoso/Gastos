@@ -156,7 +156,7 @@ details.box summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
   <h2>Por etapa y viaje</h2><div id="rEt"></div>
   <h2>Por moneda original</h2><div id="rMon"></div>
   <h2>Compartidos pendientes</h2><div id="rPend"></div>
-  <p class="conv">Los totales cuentan solo tu parte de cada gasto, pasada a euros con el tipo de cambio guardado en ese gasto. El total de arriba muestra el mismo período y etapa que elijas acá.</p>
+  <p class="conv">Los totales cuentan solo tu parte de cada gasto, pasada a euros con el tipo de cambio guardado en ese gasto. El período y la etapa que elijas acá o en Movimientos se aplican también al total de arriba.</p>
 </section>
 
 <style>
@@ -257,6 +257,7 @@ function ask(msg,sub,btns){return new Promise(res=>{$('dlgMsg').textContent=msg;
   $('dlg').onclick=ev=>{if(ev.target===$('dlg'))done(null)};$('dlgBtns').querySelector('button').focus()})}
 
 /* ---------- vistas ---------- */
+let period=null,stage='';
 const VIEWS={cargar:'cargar',movimientos:'movs',resumen:'res',ajustes:'aj'};
 function show(){const v=VIEWS[location.hash.slice(1)]||'cargar';
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
@@ -321,7 +322,7 @@ function months(){const s=new Set(items.map(e=>e.fecha.slice(0,7)));s.add(today(
 function monthSel(el){const v=el.value||today().slice(0,7);el.innerHTML='<option value="all">Todo el período</option>'+months().map(k=>`<option value="${k}">${esc(mLabel(k))}</option>`).join('');el.value=[...el.options].some(o=>o.value===v)?v:today().slice(0,7)}
 function etSel(el){const v=el.value;const opts=['Pre-viaje','Chambéry','Viaje',...trips().map(t=>'Viaje: '+t)];
   el.innerHTML='<option value="">Todas las etapas</option>'+opts.map(o=>`<option value="${esc(o)}">${esc(o==='Viaje'?'Todos los viajes':o)}</option>`).join('');el.value=opts.includes(v)?v:''}
-function renderMovs(){monthSel($('mMes'));etSel($('mEtapa'));const k=$('mMes').value,et=$('mEtapa').value,q=$('mQ').value.trim().toLowerCase();
+function renderMovs(){if(period)$('mMes').value=period;monthSel($('mMes'));$('mEtapa').value=stage;etSel($('mEtapa'));const k=$('mMes').value,et=$('mEtapa').value,q=$('mQ').value.trim().toLowerCase();
   const l=items.filter(e=>(k==='all'||e.fecha.startsWith(k))&&matchEt(e,et)&&(!q||[e.concepto,e.nota,e.con,e.viaje].join(' ').toLowerCase().includes(q)));
   if(!l.length){$('mList').innerHTML=`<div class="empty">${items.length?'No hay gastos con estos filtros.':'Todavía no cargaste gastos. Empezá desde la pestaña Cargar.'}</div>`;return}
   let h='',cur='';const byDay={};l.forEach(e=>byDay[e.fecha]=(byDay[e.fecha]||0)+mine(e));
@@ -335,12 +336,14 @@ $('mList').addEventListener('click',async ev=>{const b=ev.target.closest('.it');
   if(a==='mod'){edit=e;fillForm(e);location.hash='cargar'}
   else if(a==='del'){const ok=await ask('¿Eliminar este gasto?',`${e.concepto} · ${money(e.monto,e.moneda)}`,[{t:'Sí, eliminar',v:true,pri:true},{t:'No, dejarlo',v:false}]);
     if(ok){removeI(e.id);toast('Gasto eliminado',()=>upsert(e))}}});
-['mMes','mEtapa','mQ'].forEach(i=>$(i).addEventListener('input',renderMovs));
+$('mQ').addEventListener('input',renderMovs);
+$('mMes').addEventListener('input',()=>{period=$('mMes').value;renderAll()});
+$('mEtapa').addEventListener('input',()=>{stage=$('mEtapa').value;renderAll()});
 
 /* ---------- resumen ---------- */
 function bars(el,obj){const a=Object.entries(obj).filter(x=>x[1]>0.004).sort((x,y)=>y[1]-x[1]);const mx=a[0]?.[1]||1;
   el.innerHTML=a.length?a.map(([k,v])=>`<div class="bar"><span class="t">${esc(k)}</span><span class="tr"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span><span class="num">${eur(v)}</span></div>`).join(''):'<p class="conv">Sin datos en este período.</p>'}
-function renderRes(){if(period)$('rMes').value=period;monthSel($('rMes'));etSel($('rEtapa'));const k=period=$('rMes').value,et=$('rEtapa').value;const l=items.filter(e=>(k==='all'||e.fecha.startsWith(k))&&matchEt(e,et));
+function renderRes(){if(period)$('rMes').value=period;monthSel($('rMes'));$('rEtapa').value=stage;etSel($('rEtapa'));const k=period=$('rMes').value,et=stage=$('rEtapa').value;const l=items.filter(e=>(k==='all'||e.fecha.startsWith(k))&&matchEt(e,et));
   const sum=f=>{const o={};l.forEach(e=>o[f(e)]=(o[f(e)]||0)+mine(e));return o};
   const tot=l.reduce((s,e)=>s+mine(e),0);let days=1;
   if(k==='all'){if(l.length){const a=l[l.length-1].fecha.split('-').map(Number),b=today().split('-').map(Number);days=Math.max(1,Math.round((new Date(b[0],b[1]-1,b[2])-new Date(a[0],a[1]-1,a[2]))/864e5)+1)}}
@@ -349,14 +352,13 @@ function renderRes(){if(period)$('rMes').value=period;monthSel($('rMes'));etSel(
   bars($('rCat'),sum(e=>e.cat));bars($('rPay'),sum(e=>e.pago));bars($('rEt'),sum(etL));bars($('rMon'),sum(e=>e.moneda));
   const p=items.filter(e=>e.comp&&!e.saldado);
   $('rPend').innerHTML=p.length?p.map(e=>{const o=owed(e);return`<div class="pend"><div>${esc(e.con||'Sin nombre')}<small>${esc(e.concepto)} · ${esc(dLabel(e.fecha))}</small></div><span class="num ${o>0?'pos':'neg'}">${o>0?'te debe ':'le debés '}${eur(Math.abs(o))}</span><button class="btn" data-s="${esc(e.id)}">Saldado</button></div>`}).join(''):'<p class="conv">No tenés deudas ni cobros pendientes.</p>'}
-$('rMes').addEventListener('input',()=>{period=$('rMes').value;renderRes();renderTop()});
-$('rEtapa').addEventListener('input',()=>{renderRes();renderTop()});
+$('rMes').addEventListener('input',()=>{period=$('rMes').value;renderAll()});
+$('rEtapa').addEventListener('input',()=>{stage=$('rEtapa').value;renderAll()});
 $('rPend').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(!b)return;const e=items.find(x=>x.id===b.dataset.s);if(!e)return;
   upsert({...e,saldado:true});toast('Marcado como saldado',()=>upsert({...e,saldado:false}))});
 
 /* ---------- cabecera ---------- */
-let period=null;
-function renderTop(){const k=period||today().slice(0,7),all=k==='all',et=$('rEtapa').value;const l=items.filter(e=>(all||e.fecha.startsWith(k))&&matchEt(e,et));const t=l.reduce((s,e)=>s+mine(e),0);
+function renderTop(){const k=period||today().slice(0,7),all=k==='all',et=stage;const l=items.filter(e=>(all||e.fecha.startsWith(k))&&matchEt(e,et));const t=l.reduce((s,e)=>s+mine(e),0);
   $('tMonth').textContent=(all?'Todo el período':mLabel(k))+(et?' · '+(et==='Viaje'?'Todos los viajes':et):'');$('tTotal').textContent=eur(t);
   $('tCount').textContent=l.length?l.length+(l.length===1?' gasto':' gastos'):'';
   let days=1;if(all){if(l.length){const x=l[l.length-1].fecha.split('-').map(Number),y=l[0].fecha.split('-').map(Number);days=Math.max(1,Math.round((new Date(y[0],y[1]-1,y[2])-new Date(x[0],x[1]-1,x[2]))/864e5)+1)}}
