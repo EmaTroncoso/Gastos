@@ -53,9 +53,7 @@ label.f{display:block;font-size:14px;color:var(--mut);margin:16px 0 6px;font-wei
 <header class="top"><div class="wrap">
   <div class="tk"><div><h1>Gastos del intercambio</h1><small id="tMonth">Este mes</small></div><button class="inst" id="install" hidden>Instalar</button></div>
   <div class="big num" id="tTotal">€ 0,00</div>
-  <div class="meter" id="tMeter"><i style="width:0"></i></div>
   <div class="mline"><span id="tLeft"></span><span id="tCount"></span></div>
-  <div class="warn" id="bkWarn" hidden><span id="bkMsg"></span><button id="bkNow">Respaldar</button></div>
 </div></header>
 
 <style>
@@ -130,7 +128,7 @@ details.box summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
 </style>
 <section class="view" id="v-movs">
   <h2>Movimientos</h2>
-  <div class="filt"><select id="mMes" aria-label="Mes"></select><select id="mEtapa" aria-label="Etapa"></select>
+  <div class="filt"><select id="mMes" aria-label="Mes" autocomplete="off"></select><select id="mEtapa" aria-label="Etapa" autocomplete="off"></select>
   <input id="mQ" type="search" placeholder="Buscar concepto, nota o persona" aria-label="Buscar"></div>
   <div id="mList"></div>
 </section>
@@ -151,14 +149,14 @@ details.box summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
 </style>
 <section class="view" id="v-res">
   <h2>Resumen</h2>
-  <select id="rMes" aria-label="Período"></select>
+  <div class="filt"><select id="rMes" aria-label="Período" autocomplete="off"></select><select id="rEtapa" aria-label="Etapa" autocomplete="off"></select></div>
   <div class="kpis"><div class="kpi"><span>Mi gasto</span><b class="num" id="kTot"></b></div><div class="kpi"><span>Por día</span><b class="num" id="kDia"></b></div><div class="kpi"><span>Movimientos</span><b class="num" id="kN"></b></div></div>
   <h2>Por categoría</h2><div id="rCat"></div>
   <h2>Por forma de pago</h2><div id="rPay"></div>
   <h2>Por etapa y viaje</h2><div id="rEt"></div>
   <h2>Por moneda original</h2><div id="rMon"></div>
   <h2>Compartidos pendientes</h2><div id="rPend"></div>
-  <p class="conv">Los totales cuentan solo tu parte de cada gasto, pasada a euros con el tipo de cambio guardado en ese gasto.</p>
+  <p class="conv">Los totales cuentan solo tu parte de cada gasto, pasada a euros con el tipo de cambio guardado en ese gasto. El total de arriba muestra el mismo período y etapa que elijas acá.</p>
 </section>
 
 <style>
@@ -169,7 +167,8 @@ details.box summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
 .rates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .dlg{position:fixed;inset:0;background:#0007;display:grid;place-items:center;padding:16px;z-index:9}
 .dlg>div{background:var(--card);border-radius:16px;padding:18px;max-width:420px;width:100%}
-.dlg p{margin:0 0 8px}
+.dlg p{margin:0 0 8px}.dlg #dlgMsg{font-weight:700;font-size:18px}.dlg .acts{flex-direction:column}.dlg .acts .btn{width:100%}
+.rt{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 </style>
 <section class="view" id="v-aj">
   <h2>Respaldo</h2>
@@ -177,13 +176,13 @@ details.box summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
   <div class="acts"><button class="btn pri" id="aBk">Exportar respaldo</button><button class="btn" id="aImp">Importar respaldo</button></div>
   <input type="file" id="aFile" accept=".json,application/json" hidden>
   <p class="conv">Tus gastos se guardan solo en este celular. Exportá un respaldo cada tanto y guardalo en Drive o mandátelo por mail. Para pasar todo a otro celular: exportás acá, instalás la app allá e importás el archivo.</p>
-  <h2>Presupuesto y fechas</h2>
-  <div class="row2"><div><label class="f" for="aBud">Presupuesto mensual (€)</label><input id="aBud" inputmode="decimal" placeholder="Ej: 900"></div>
-  <div><label class="f" for="aStart">Llego a Chambéry</label><input id="aStart" type="date"></div></div>
+  <h2>Fecha de llegada</h2>
+  <label class="f" for="aStart">Llego a Chambéry</label><input id="aStart" type="date">
   <p class="conv">Desde esa fecha, los gastos nuevos se marcan como "Chambéry" en lugar de "Pre-viaje".</p>
   <h2>Tipos de cambio</h2>
-  <div class="rates" id="aRates"></div>
+  <div id="aRates"></div>
   <p class="conv" id="aRateNote"></p>
+  <div class="acts"><button class="btn" type="button" id="aRateUp">Actualizar ahora</button></div>
   <h2>Categorías</h2><div class="lst" id="aCats"></div>
   <form class="add" id="aCatF"><input id="aCatI" placeholder="Nueva categoría" aria-label="Nueva categoría"><button class="btn">Agregar</button></form>
   <h2>Formas de pago</h2><div class="lst" id="aPays"></div>
@@ -211,7 +210,7 @@ details.box summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
   <a href="#ajustes" data-v="aj"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Ajustes</a>
 </nav>
 <div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo" hidden>Deshacer</button></div>
-<div class="dlg" id="dlg" hidden><div><p id="dlgMsg"></p><div class="acts"><button class="btn pri" id="dlgOk">Importar</button><button class="btn" id="dlgNo">Cancelar</button></div></div></div>
+<div class="dlg" id="dlg" hidden><div role="dialog" aria-modal="true" aria-labelledby="dlgMsg"><p id="dlgMsg"></p><p class="conv" id="dlgSub"></p><div class="acts" id="dlgBtns"></div></div></div>
 
 <script>
 {
@@ -222,7 +221,7 @@ const CURS=['EUR','ARS','USD','USDT','CHF'];
 const SYM={EUR:'€',ARS:'$',USD:'US$',USDT:'USDT',CHF:'CHF'};
 const DEF={cats:['Alojamiento','Comida y súper','Salidas','Transporte local','Viajes','Facultad','Trámites','Salud','Compras','Otros'],
   pays:['Visa Galicia','Mastercard Galicia','Efectivo','Cuenta francesa','Binance'],
-  rates:{ARS:1750,USD:1.08,USDT:1.08,CHF:0.86},ratesDate:'2026-12-08',budget:0,start:'',lastBackup:0};
+  rates:{ARS:1764,USD:1.08,USDT:1.08,CHF:0.93},ratesDate:'2026-12-11',ratesSrc:'',ratesAt:0,start:'',lastBackup:0};
 let cfg=structuredClone(DEF),items=[],edit=null,lastCur='EUR';
 
 /* ---------- almacenamiento local ---------- */
@@ -243,6 +242,7 @@ const rateOf=c=>c==='EUR'?1:(+cfg.rates[c]||1);
 const mine=e=>(e.comp==='medeben'?(+e.parte||0):(+e.monto||0))/(+e.rate||1);
 const owed=e=>e.comp==='medeben'?((+e.monto||0)-(+e.parte||0))/(+e.rate||1):e.comp==='debo'?-(+e.monto||0)/(+e.rate||1):0;
 const etL=e=>e.etapa==='Viaje'?'Viaje: '+(e.viaje||'sin nombre'):e.etapa;
+const matchEt=(e,et)=>!et||e.etapa===et||etL(e)===et;
 const trips=()=>[...new Set(items.filter(e=>e.etapa==='Viaje'&&e.viaje).map(e=>e.viaje))];
 const mLabel=k=>{const[y,m]=k.split('-').map(Number);const s=new Date(y,m-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});return s[0].toUpperCase()+s.slice(1)};
 const dLabel=k=>{const[y,m,d]=k.split('-').map(Number);const s=new Date(y,m-1,d).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});return s[0].toUpperCase()+s.slice(1)};
@@ -250,6 +250,11 @@ const stageFor=f=>cfg.start&&f>=cfg.start?'Chambéry':'Pre-viaje';
 
 let tt;function toast(msg,undo){$('tMsg').textContent=msg;const u=$('tUndo');u.hidden=!undo;u.onclick=()=>{undo();hideT()};$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(hideT,5000)}
 function hideT(){$('toast').classList.remove('on')}
+function ask(msg,sub,btns){return new Promise(res=>{$('dlgMsg').textContent=msg;$('dlgSub').textContent=sub||'';
+  $('dlgBtns').innerHTML=btns.map((b,i)=>`<button class="btn${b.pri?' pri':''}${b.del?' del':''}" data-i="${i}">${esc(b.t)}</button>`).join('');
+  $('dlg').hidden=false;const done=v=>{$('dlg').hidden=true;res(v)};
+  $('dlgBtns').onclick=ev=>{const x=ev.target.closest('button');if(x)done(btns[+x.dataset.i].v)};
+  $('dlg').onclick=ev=>{if(ev.target===$('dlg'))done(null)};$('dlgBtns').querySelector('button').focus()})}
 
 /* ---------- vistas ---------- */
 const VIEWS={cargar:'cargar',movimientos:'movs',resumen:'res',ajustes:'aj'};
@@ -258,6 +263,8 @@ function show(){const v=VIEWS[location.hash.slice(1)]||'cargar';
   document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
   if(v==='aj'){draft=null;renderAj()}window.scrollTo(0,0)}
 addEventListener('hashchange',show);
+addEventListener('pageshow',()=>{renderAll()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderAll()});
 
 /* ---------- formulario ---------- */
 function chips(el,name,list,sel){el.innerHTML=list.map(x=>`<label><input type="radio" name="${name}" value="${esc(x)}"${x===sel?' checked':''}><span>${esc(x)}</span></label>`).join('')}
@@ -307,15 +314,15 @@ $('fm').addEventListener('submit',ev=>{ev.preventDefault();
   const was=!!edit;upsert(e);lastCur=c;edit=null;fillForm(null);
   if(was){location.hash='movimientos';toast('Cambios guardados')}else toast(`Guardado: ${e.concepto} · ${money(m,c)}`,()=>removeI(id))});
 $('fCancel').onclick=()=>{edit=null;fillForm(null);location.hash='movimientos'};
-$('fDel').onclick=()=>{if(!edit)return;const d=edit;removeI(d.id);edit=null;fillForm(null);location.hash='movimientos';toast('Gasto eliminado',()=>upsert(d))};
+$('fDel').onclick=async()=>{if(!edit)return;const d=edit;if(!await ask('¿Eliminar este gasto?',`${d.concepto} · ${money(d.monto,d.moneda)}`,[{t:'Sí, eliminar',v:true,pri:true},{t:'No, dejarlo',v:false}]))return;removeI(d.id);edit=null;fillForm(null);location.hash='movimientos';toast('Gasto eliminado',()=>upsert(d))};
 
 /* ---------- movimientos ---------- */
 function months(){const s=new Set(items.map(e=>e.fecha.slice(0,7)));s.add(today().slice(0,7));return[...s].sort().reverse()}
 function monthSel(el){const v=el.value||today().slice(0,7);el.innerHTML='<option value="all">Todo el período</option>'+months().map(k=>`<option value="${k}">${esc(mLabel(k))}</option>`).join('');el.value=[...el.options].some(o=>o.value===v)?v:today().slice(0,7)}
-function etSel(){const el=$('mEtapa'),v=el.value;const opts=['Pre-viaje','Chambéry','Viaje',...trips().map(t=>'Viaje: '+t)];
+function etSel(el){const v=el.value;const opts=['Pre-viaje','Chambéry','Viaje',...trips().map(t=>'Viaje: '+t)];
   el.innerHTML='<option value="">Todas las etapas</option>'+opts.map(o=>`<option value="${esc(o)}">${esc(o==='Viaje'?'Todos los viajes':o)}</option>`).join('');el.value=opts.includes(v)?v:''}
-function renderMovs(){monthSel($('mMes'));etSel();const k=$('mMes').value,et=$('mEtapa').value,q=$('mQ').value.trim().toLowerCase();
-  const l=items.filter(e=>(k==='all'||e.fecha.startsWith(k))&&(!et||e.etapa===et||etL(e)===et)&&(!q||[e.concepto,e.nota,e.con,e.viaje].join(' ').toLowerCase().includes(q)));
+function renderMovs(){monthSel($('mMes'));etSel($('mEtapa'));const k=$('mMes').value,et=$('mEtapa').value,q=$('mQ').value.trim().toLowerCase();
+  const l=items.filter(e=>(k==='all'||e.fecha.startsWith(k))&&matchEt(e,et)&&(!q||[e.concepto,e.nota,e.con,e.viaje].join(' ').toLowerCase().includes(q)));
   if(!l.length){$('mList').innerHTML=`<div class="empty">${items.length?'No hay gastos con estos filtros.':'Todavía no cargaste gastos. Empezá desde la pestaña Cargar.'}</div>`;return}
   let h='',cur='';const byDay={};l.forEach(e=>byDay[e.fecha]=(byDay[e.fecha]||0)+mine(e));
   for(const e of l){if(e.fecha!==cur){cur=e.fecha;h+=`<div class="day"><span>${esc(dLabel(cur))}</span><span class="num">${eur(byDay[cur])}</span></div>`}
@@ -323,13 +330,17 @@ function renderMovs(){monthSel($('mMes'));etSel();const k=$('mMes').value,et=$('
     h+=`<button class="it" data-id="${esc(e.id)}"><b>${esc(e.concepto||e.cat)}</b><span class="m num">${esc(money(e.monto,e.moneda))}</span>
       <span class="s">${esc(e.cat)} · ${esc(e.pago)}${sh}</span><span class="s r num">${e.moneda!=='EUR'||e.comp?'mío '+eur(mine(e)):esc(etL(e))}</span></button>`}
   $('mList').innerHTML=h}
-$('mList').addEventListener('click',ev=>{const b=ev.target.closest('.it');if(!b)return;edit=items.find(e=>e.id===b.dataset.id);if(!edit)return;fillForm(edit);location.hash='cargar'});
+$('mList').addEventListener('click',async ev=>{const b=ev.target.closest('.it');if(!b)return;const e=items.find(x=>x.id===b.dataset.id);if(!e)return;
+  const a=await ask(e.concepto||e.cat,`${money(e.monto,e.moneda)} · ${dLabel(e.fecha)} · ${e.pago}`,[{t:'Modificar',v:'mod'},{t:'Eliminar',v:'del',del:true},{t:'Cancelar',v:null}]);
+  if(a==='mod'){edit=e;fillForm(e);location.hash='cargar'}
+  else if(a==='del'){const ok=await ask('¿Eliminar este gasto?',`${e.concepto} · ${money(e.monto,e.moneda)}`,[{t:'Sí, eliminar',v:true,pri:true},{t:'No, dejarlo',v:false}]);
+    if(ok){removeI(e.id);toast('Gasto eliminado',()=>upsert(e))}}});
 ['mMes','mEtapa','mQ'].forEach(i=>$(i).addEventListener('input',renderMovs));
 
 /* ---------- resumen ---------- */
 function bars(el,obj){const a=Object.entries(obj).filter(x=>x[1]>0.004).sort((x,y)=>y[1]-x[1]);const mx=a[0]?.[1]||1;
   el.innerHTML=a.length?a.map(([k,v])=>`<div class="bar"><span class="t">${esc(k)}</span><span class="tr"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span><span class="num">${eur(v)}</span></div>`).join(''):'<p class="conv">Sin datos en este período.</p>'}
-function renderRes(){if(period)$('rMes').value=period;monthSel($('rMes'));const k=$('rMes').value;const l=items.filter(e=>k==='all'||e.fecha.startsWith(k));
+function renderRes(){if(period)$('rMes').value=period;monthSel($('rMes'));etSel($('rEtapa'));const k=period=$('rMes').value,et=$('rEtapa').value;const l=items.filter(e=>(k==='all'||e.fecha.startsWith(k))&&matchEt(e,et));
   const sum=f=>{const o={};l.forEach(e=>o[f(e)]=(o[f(e)]||0)+mine(e));return o};
   const tot=l.reduce((s,e)=>s+mine(e),0);let days=1;
   if(k==='all'){if(l.length){const a=l[l.length-1].fecha.split('-').map(Number),b=today().split('-').map(Number);days=Math.max(1,Math.round((new Date(b[0],b[1]-1,b[2])-new Date(a[0],a[1]-1,a[2]))/864e5)+1)}}
@@ -339,37 +350,31 @@ function renderRes(){if(period)$('rMes').value=period;monthSel($('rMes'));const 
   const p=items.filter(e=>e.comp&&!e.saldado);
   $('rPend').innerHTML=p.length?p.map(e=>{const o=owed(e);return`<div class="pend"><div>${esc(e.con||'Sin nombre')}<small>${esc(e.concepto)} · ${esc(dLabel(e.fecha))}</small></div><span class="num ${o>0?'pos':'neg'}">${o>0?'te debe ':'le debés '}${eur(Math.abs(o))}</span><button class="btn" data-s="${esc(e.id)}">Saldado</button></div>`}).join(''):'<p class="conv">No tenés deudas ni cobros pendientes.</p>'}
 $('rMes').addEventListener('input',()=>{period=$('rMes').value;renderRes();renderTop()});
+$('rEtapa').addEventListener('input',()=>{renderRes();renderTop()});
 $('rPend').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(!b)return;const e=items.find(x=>x.id===b.dataset.s);if(!e)return;
   upsert({...e,saldado:true});toast('Marcado como saldado',()=>upsert({...e,saldado:false}))});
 
 /* ---------- cabecera ---------- */
 let period=null;
-function renderTop(){const k=period||today().slice(0,7),all=k==='all';const l=items.filter(e=>all||e.fecha.startsWith(k));const t=l.reduce((s,e)=>s+mine(e),0);
-  $('tMonth').textContent=all?'Todo el período':mLabel(k);$('tTotal').textContent=eur(t);$('tCount').textContent=l.length?l.length+(l.length===1?' gasto':' gastos'):'';
-  const b=+cfg.budget||0,mt=$('tMeter');
-  if(all){mt.hidden=true;const n=new Set(l.map(e=>e.fecha.slice(0,7))).size||1;$('tLeft').textContent=l.length?`Promedio ${eur(t/n)} por mes`:'Todavía no hay gastos'}
-  else if(b>0){mt.hidden=false;mt.querySelector('i').style.width=Math.min(100,t/b*100)+'%';mt.classList.toggle('over',t>b);$('tLeft').textContent=t>b?`Te pasaste ${eur(t-b)} de ${eur(b)}`:`Quedan ${eur(b-t)} de ${eur(b)}`}
-  else{mt.hidden=true;$('tLeft').textContent='Definí un presupuesto en Ajustes'}
-  const days=cfg.lastBackup?Math.floor((Date.now()-cfg.lastBackup)/864e5):null;
-  const need=items.length>0&&(days===null||days>=7);$('bkWarn').hidden=!need;
-  if(need)$('bkMsg').textContent=days===null?'Todavía no hiciste ningún respaldo':`Último respaldo hace ${days} días`;
+function renderTop(){const k=period||today().slice(0,7),all=k==='all',et=$('rEtapa').value;const l=items.filter(e=>(all||e.fecha.startsWith(k))&&matchEt(e,et));const t=l.reduce((s,e)=>s+mine(e),0);
+  $('tMonth').textContent=(all?'Todo el período':mLabel(k))+(et?' · '+(et==='Viaje'?'Todos los viajes':et):'');$('tTotal').textContent=eur(t);
+  $('tCount').textContent=l.length?l.length+(l.length===1?' gasto':' gastos'):'';
+  let days=1;if(all){if(l.length){const x=l[l.length-1].fecha.split('-').map(Number),y=l[0].fecha.split('-').map(Number);days=Math.max(1,Math.round((new Date(y[0],y[1]-1,y[2])-new Date(x[0],x[1]-1,x[2]))/864e5)+1)}}
+  else{const[y,m]=k.split('-').map(Number);days=k===today().slice(0,7)?new Date().getDate():new Date(y,m,0).getDate()}
+  $('tLeft').textContent=l.length?`Promedio ${eur(t/days)} por día`:'Sin gastos en este período';
   $('bkInfo').textContent=cfg.lastBackup?`Último respaldo: ${new Date(cfg.lastBackup).toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'})}. ${items.length} gastos guardados.`:`Todavía no hiciste ningún respaldo. ${items.length} gastos guardados.`}
-function renderAll(){renderTop();renderMovs();renderRes()}
+function renderAll(){renderRes();renderMovs();renderTop()}
 
 /* ---------- ajustes ---------- */
 let draft=null;
 function renderAj(){draft=draft||structuredClone(cfg);
-  $('aBud').value=draft.budget?String(draft.budget).replace('.',','):'';$('aStart').value=draft.start||'';
-  $('aRates').innerHTML=CURS.filter(c=>c!=='EUR').map(c=>`<div><label class="f" for="r${c}">1 EUR = … ${c}</label><input id="r${c}" data-c="${c}" inputmode="decimal" value="${esc(String(draft.rates[c]??'').replace('.',','))}"></div>`).join('');
-  $('aRateNote').textContent=`Valores cargados el ${dLabel(draft.ratesDate||'2026-12-08')}. Actualizalos cuando quieras: los gastos ya cargados conservan el tipo de cambio con el que se guardaron.`;
+  $('aStart').value=draft.start||'';renderRates();
   const lst=(el,arr,key)=>el.innerHTML=arr.map((x,i)=>`<span>${esc(x)}<button type="button" data-k="${key}" data-i="${i}" aria-label="Quitar ${esc(x)}">×</button></span>`).join('');
   lst($('aCats'),draft.cats,'cats');lst($('aPays'),draft.pays,'pays')}
 document.addEventListener('click',ev=>{const b=ev.target.closest('.lst button');if(!b||!draft)return;draft[b.dataset.k].splice(+b.dataset.i,1);renderAj()});
 const addTo=(f,i,key)=>$(f).addEventListener('submit',ev=>{ev.preventDefault();const v=$(i).value.trim();if(v&&draft&&!draft[key].includes(v)){draft[key].push(v);$(i).value='';renderAj()}});
 addTo('aCatF','aCatI','cats');addTo('aPayF','aPayI','pays');
-$('aSave').onclick=()=>{if(!draft)return;const n={...draft,budget:num($('aBud').value)||0,start:$('aStart').value,rates:{...draft.rates},lastBackup:cfg.lastBackup};
-  let ch=false;document.querySelectorAll('#aRates input').forEach(i=>{const v=num(i.value);if(v>0){if(v!==cfg.rates[i.dataset.c])ch=true;n.rates[i.dataset.c]=v}});
-  if(ch)n.ratesDate=today();cfg=n;draft=null;save();renderAj();renderAll();if(!edit&&!$('fMonto').value)fillForm(null);toast('Ajustes guardados')};
+$('aSave').onclick=()=>{if(!draft)return;const n={...cfg,cats:draft.cats,pays:draft.pays,start:$('aStart').value};cfg=n;draft=null;save();renderAj();renderAll();if(!edit&&!$('fMonto').value)fillForm(null);toast('Ajustes guardados')};
 
 /* ---------- exportar / importar ---------- */
 async function giveFile(name,text,type){const blob=new Blob([text],{type});const file=new File([blob],name,{type});
@@ -377,15 +382,14 @@ async function giveFile(name,text,type){const blob=new Blob([text],{type});const
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return true}
 async function backup(){const ok=await giveFile('respaldo-gastos-'+today()+'.json',JSON.stringify({app:'gastos-intercambio',v:1,fecha:new Date().toISOString(),cfg,items},null,1),'application/json');
   if(ok){cfg.lastBackup=Date.now();save();renderTop();toast('Respaldo listo. Guardalo en Drive o mandátelo por mail.')}}
-$('aBk').onclick=backup;$('bkNow').onclick=backup;
+$('aBk').onclick=backup;
 $('aImp').onclick=()=>$('aFile').click();
 $('aFile').addEventListener('change',async()=>{const f=$('aFile').files[0];$('aFile').value='';if(!f)return;
   let d;try{d=JSON.parse(await f.text());if(d.app!=='gastos-intercambio'||!Array.isArray(d.items))throw 0}catch(e){toast('Ese archivo no es un respaldo de esta app');return}
   const nuevos=d.items.filter(x=>!items.some(y=>y.id===x.id)).length;
-  $('dlgMsg').textContent=`El respaldo tiene ${d.items.length} gastos (${nuevos} que no están en este celular). Se van a sumar a los que ya tenés, sin duplicar, y se van a usar sus ajustes.`;
-  $('dlg').hidden=false;$('dlgOk').onclick=()=>{$('dlg').hidden=true;const m=new Map(items.map(x=>[x.id,x]));d.items.forEach(x=>m.set(x.id,fix(x)));items=[...m.values()];
+  if(!await ask('¿Importar este respaldo?',`Tiene ${d.items.length} gastos (${nuevos} que no están en este celular). Se suman a los que ya tenés, sin duplicar, y se usan sus ajustes.`,[{t:'Importar',v:true,pri:true},{t:'Cancelar',v:false}]))return;
+  {const m=new Map(items.map(x=>[x.id,x]));d.items.forEach(x=>m.set(x.id,fix(x)));items=[...m.values()];
     cfg={...structuredClone(DEF),...d.cfg,rates:{...DEF.rates,...(d.cfg?.rates||{})},lastBackup:Date.now()};sortI();save();draft=null;renderAj();renderAll();fillForm(null);toast('Respaldo importado')}});
-$('dlgNo').onclick=()=>$('dlg').hidden=true;
 function csv(){const H=['fecha','concepto','categoria','monto','moneda','forma_de_pago','etapa','viaje','tipo_cambio_1EUR','monto_EUR','mi_parte_EUR','compartido','con','saldado','nota'];
   const q=v=>{v=String(v??'');return/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};const d=n=>String(Math.round(n*100)/100).replace('.',',');
   return '﻿'+[H.join(';'),...[...items].reverse().map(e=>[e.fecha,e.concepto,e.cat,d(e.monto),e.moneda,e.pago,e.etapa,e.viaje,String(e.rate).replace('.',','),d(e.monto/(e.rate||1)),d(mine(e)),e.comp==='medeben'?'me deben':e.comp==='debo'?'debo':'',e.con,e.comp?(e.saldado?'sí':'no'):'',e.nota].map(q).join(';'))].join('\n')}
@@ -398,7 +402,26 @@ $('install').onclick=async()=>{if(!deferred)return;deferred.prompt();await defer
 addEventListener('appinstalled',()=>{$('install').hidden=true});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-load();fillForm(null);show();renderAll();
+function renderRates(){const r=cfg.rates;
+  $('aRates').innerHTML=[['ARS','Peso argentino'],['USD','Dólar'],['CHF','Franco suizo'],['USDT','USDT (igual al dólar)']].map(([c,n])=>`<div class="rt"><span>${n}</span><span class="num">1 € = ${esc(nf(+r[c]||0,c==='ARS'?2:4))} ${c}</span></div>`).join('');
+  $('aRateNote').textContent=cfg.ratesAt?`Actualizado el ${new Date(cfg.ratesAt).toLocaleString('es-AR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} · Fuente: ${cfg.ratesSrc}. Se actualiza cada vez que abrís la app con conexión; los gastos ya cargados conservan el tipo de cambio con el que se guardaron.`:'Todavía no se pudieron bajar las cotizaciones: se usan valores de referencia hasta que la app tenga conexión.'}
+const getJ=(u,ms=8000)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);return fetch(u,{signal:c.signal,cache:'no-store'}).then(r=>{clearTimeout(t);if(!r.ok)throw new Error(r.status);return r.json()})};
+let rBusy=false;
+async function updateRates(manual){if(rBusy||(!manual&&!navigator.onLine))return;rBusy=true;const n={...cfg.rates},src=[];
+  try{const j=await getJ('https://api.bcra.gob.ar/estadisticascambiarias/v1.0/Cotizaciones');const d=j.results&&j.results.detalle||[];
+    const E=d.find(x=>x.codigoMoneda==='EUR'),U=d.find(x=>x.codigoMoneda==='USD');
+    if(E&&+E.tipoCotizacion>0){n.ARS=+E.tipoCotizacion;src.push('BCRA (peso)')}
+    if(E&&U&&+E.tipoCotizacion>0&&+U.tipoCotizacion>0){n.USD=n.USDT=+E.tipoCotizacion/+U.tipoCotizacion;src[src.length-1]='BCRA (peso y dólar)'}}catch(e){}
+  try{const j=await getJ('https://api.frankfurter.dev/v2/rates?base=EUR&quotes=USD,CHF,ARS');const g=q=>(Array.isArray(j)?j.find(x=>x.quote===q):null)?.rate;
+    if(g('CHF')>0)n.CHF=g('CHF');
+    if(!src.length){if(g('USD')>0){n.USD=n.USDT=g('USD')}if(g('ARS')>0)n.ARS=g('ARS')}
+    src.push(src.length?'Banco Central Europeo vía Frankfurter (franco suizo)':'Frankfurter, bancos centrales (BCE y otros)')}catch(e){}
+  rBusy=false;
+  if(src.length){cfg.rates=n;cfg.ratesAt=Date.now();cfg.ratesDate=today();cfg.ratesSrc=src.join(' · ');save();renderRates();if(!edit&&!$('fMonto').value)$('fRate').value=String(rateOf($('fMon').value)).replace('.',',');upd();if(manual)toast('Cotizaciones actualizadas')}
+  else if(manual)toast('No pude bajar las cotizaciones. Probá con conexión.')}
+$('aRateUp').onclick=()=>updateRates(true);
+addEventListener('online',()=>updateRates(false));
+load();fillForm(null);show();renderAll();updateRates(false);
 }
 </script>
 </body>
